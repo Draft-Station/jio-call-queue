@@ -1,0 +1,8 @@
+# keep the folder's unrelated projects, sheets and PDFs out of the repo
+*
+!.gitignore
+!README.md
+!jio-call-queue.html
+!jio-call-bridge.py
+!start-bridge.bat
+!call_dialer.html
