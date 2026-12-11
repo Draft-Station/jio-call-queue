@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Call Queue - JioFiber dialer</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#0a0f1c; --panel:#121a2c; --panel2:#0d1423; --line:#22304d;
+  --txt:#e9eefb; --muted:#8b9ab8; --accent:#5b8cff; --accent2:#8b5bff;
+  --ok:#25c26e; --warn:#f1a33c; --bad:#f0554a; --r:14px;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  margin:0; color:var(--txt); font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;
+  background:radial-gradient(1100px 520px at 85% -12%,#16224a 0,transparent 62%),var(--bg);
+}
+h2{font-size:15px;letter-spacing:.3px;text-transform:uppercase;color:#a9b8d6;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px}
+.hint{color:var(--muted);font-size:12px;margin:12px 0 0}
+
+/* header */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:12px 20px;
+  border-bottom:1px solid var(--line);background:rgba(10,15,28,.86);backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.2px}
+.logo{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.tag{font-size:10px;font-weight:700;letter-spacing:.6px;padding:2px 6px;border-radius:6px;
+  background:rgba(91,140,255,.18);color:#9fb8ff;border:1px solid rgba(91,140,255,.35)}
+.spacer{flex:1}
+.net{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.net i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:block}
+.net.off i{background:var(--bad)}
+
+/* layout */
+.wrap{max-width:1180px;margin:0 auto;padding:22px 20px 130px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+  border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:16px}
+.btn{font:inherit;font-size:14px;font-weight:600;color:var(--txt);background:#1c2740;border:1px solid var(--line);
+  padding:9px 14px;border-radius:10px;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover{background:#253152;border-color:#33456b}
+.btn.primary{background:linear-gradient(135deg,#4c7dff,#7a5bff);border-color:transparent;box-shadow:0 6px 18px -8px #5b8cff}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent}
+.btn.sm{font-size:12.5px;padding:6px 10px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);
+  border-radius:9px;padding:9px 11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,140,255,.14)}
+label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+
+/* import */
+.drop{border:1.5px dashed #2c3d61;border-radius:12px;padding:26px;text-align:center;transition:.15s;margin-top:12px}
+.drop.over{border-color:var(--accent);background:rgba(91,140,255,.07)}
+.drop .big{font-size:22px;margin-bottom:6px;color:#7f93b8}
+.drop b{display:block;margin-bottom:8px}
+.droprow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+
+/* mapping */
+.row2{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}
+.row2 label{flex:1;min-width:220px}
+.preview{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:190px}
+.preview table{border-collapse:collapse;font-size:12.5px;width:100%}
+.preview th,.preview td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.preview th{background:#16203a;color:#9fb0cf;font-weight:600;position:sticky;top:0}
+.foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:14px}
+
+/* toolbar */
+.toolbar{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.tb-left{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.inline{display:block;font-size:12px;color:var(--muted);margin:0}
+.inline input,.inline select{margin-top:4px}
+#startSr{width:96px}
+.grow{flex:1}
+.tb-right{margin-left:auto;text-align:right;font-size:13px;color:var(--muted)}
+
+/* table */
+.tableCard{padding:0;overflow:hidden}
+.tableHead{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.tblWrap{position:relative;max-height:56vh;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+thead th{position:sticky;top:0;z-index:2;background:#131c30;color:#93a4c4;font-size:11.5px;
+  text-transform:uppercase;letter-spacing:.6px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+tbody td{padding:9px 12px;border-bottom:1px solid rgba(34,48,77,.5)}
+tbody tr{content-visibility:auto;contain-intrinsic-size:auto 40px}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+td.c-num{width:56px;color:var(--muted);font-variant-numeric:tabular-nums}
+td.ph{font-family:ui-monospace,Consolas,monospace;color:#c9d6ef;white-space:nowrap}
+td.rm{color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.ac{width:64px;text-align:right}
+tr.next{background:rgba(91,140,255,.10);box-shadow:inset 3px 0 0 var(--accent)}
+tr.calling{background:rgba(37,194,110,.10);box-shadow:inset 3px 0 0 var(--ok)}
+tr.done{opacity:.62}
+tr.skipped{opacity:.5}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;
+  background:#1b2540;color:#93a4c4;border:1px solid #2a3a5c;white-space:nowrap}
+.badge.pending{background:transparent;color:#6d7f9f;border-color:#243350}
+.badge.calling{background:rgba(37,194,110,.16);color:#5fe39a;border-color:rgba(37,194,110,.35)}
+.badge.ok{background:rgba(91,140,255,.15);color:#a8c1ff;border-color:rgba(91,140,255,.35)}
+.badge.warn{background:rgba(241,163,60,.14);color:#f6bd6c;border-color:rgba(241,163,60,.32)}
+.mini{font:inherit;font-size:12px;font-weight:600;color:#a8c1ff;background:rgba(91,140,255,.12);
+  border:1px solid rgba(91,140,255,.3);border-radius:7px;padding:4px 9px;cursor:pointer}
+.mini:hover{background:rgba(91,140,255,.25)}
+
+/* bottom call bar */
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:12px 20px;
+  background:rgba(11,17,31,.94);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
+.barInner{max-width:1140px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.who{min-width:170px}
+.who .nm{font-weight:700;font-size:15px}
+.who .sub{font-family:ui-monospace,Consolas,monospace}
+.timer{font:700 22px/1 ui-monospace,Consolas,monospace;color:#5fe39a;font-variant-numeric:tabular-nums}
+.acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.pulse{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(37,194,110,.6);
+  animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(37,194,110,0)}100%{box-shadow:0 0 0 0 rgba(37,194,110,0)}}
+
+/* dialogs */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--txt);
+  padding:0;width:min(560px,94vw);box-shadow:0 30px 80px -20px #000}
+dialog.wide{width:min(680px,94vw)}
+dialog::backdrop{background:rgba(4,8,16,.72);backdrop-filter:blur(3px)}
+.dlgBody{padding:20px 22px}
+.dlgTitle{font-size:19px;font-weight:700;margin-bottom:2px}
+.dlgFoot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;
+  padding:14px 22px;border-top:1px solid var(--line);background:var(--panel2);border-radius:0 0 16px 16px}
+.dlgFoot .spacer{flex:1}
+textarea{width:100%;resize:vertical;min-height:78px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 10px}
+.chip{font:inherit;font-size:12.5px;padding:6px 11px;border-radius:20px;cursor:pointer;
+  background:#1b2540;border:1px solid #2a3a5c;color:#a7b6d4}
+.chip:hover{border-color:#3b5280}
+.chip.on{background:rgba(91,140,255,.22);border-color:var(--accent);color:#dce6ff}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.quick button{font:inherit;font-size:12px;padding:4px 9px;border-radius:7px;cursor:pointer;
+  background:transparent;border:1px dashed #2e3f60;color:var(--muted)}
+.quick button:hover{color:var(--txt);border-color:#4a608c}
+.setrow{display:flex;align-items:center;gap:10px;margin:12px 0}
+.setrow input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}
+.setrow label{margin:0;color:var(--txt);font-size:14px}
+.help h3{font-size:14px;margin:18px 0 6px;color:#c8d5ee}
+.help p,.help li{font-size:13.5px;color:#a9b8d6}
+.help ol{padding-left:20px;margin:6px 0}
+.help code{background:#0c1322;border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12.5px}
+.help pre{background:#0c1322;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:8px 0;
+  overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;color:#c9d6ef}
+
+/* toasts */
+#toasts{position:fixed;right:18px;bottom:96px;z-index:60;display:flex;flex-direction:column;gap:8px}
+.toast{background:#1a2740;border:1px solid #33456b;border-left:3px solid var(--accent);
+  padding:10px 14px;border-radius:9px;font-size:13.5px;box-shadow:0 10px 30px -10px #000;
+  animation:in .18s ease-out;max-width:340px}
+.toast.out{opacity:0;transform:translateY(6px);transition:.25s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:640px){
+  .wrap{padding:16px 12px 150px}
+  .tb-right{display:none}
+  .who{min-width:0}
+  .timer{font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="logo">☎</span> Call Queue <span class="tag">JIOJOIN</span></div>
+  <span class="spacer"></span>
+  <span class="net" id="net" title="Browser internet status only — the page cannot inspect JioJoin"><i></i><span id="netTxt">online</span></span>
+  <button class="btn ghost sm" id="helpBtn">Setup help</button>
+  <button class="btn ghost sm" id="setBtn">Settings</button>
+  <button class="btn ghost sm" id="newBtn" hidden>New file</button>
+</header>
+
+<div class="wrap">
+
+  <section class="card" id="importCard">
+    <h2>1 · Load your list</h2>
+    <p class="sub">Excel (.xlsx / .xls) or CSV. First row is used as the column header.</p>
+    <div class="drop" id="drop">
+      <div class="big">⬆</div>
+      <b>Drop the file here</b>
+      <div class="droprow">
+        <span class="sub">or</span>
+        <button class="btn primary" id="pickBtn">Choose file</button>
+      </div>
+      <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" hidden>
+    </div>
+    <p class="hint" id="libHint">Excel parsing loads a small library once from the internet. CSV works fully offline.</p>
+  </section>
+
+  <section class="card" id="mapCard" hidden>
+    <h2>2 · Check the columns</h2>
+    <p class="sub">We guessed these from your headers. Change them if the phone or name column is wrong.</p>
+    <div class="row2">
+      <div><label for="mPhone">Phone / mobile column</label><select id="mPhone"></select></div>
+      <div><label for="mName">Name column</label><select id="mName"></select></div>
+    </div>
+    <div class="preview" id="preview"></div>
+    <div class="foot">
+      <span class="sub" id="mapCount"></span>
+      <button class="btn primary" id="loadBtn">Load contacts →</button>
+    </div>
+  </section>
+
+  <section id="session" hidden>
+    <div class="card toolbar">
+      <div class="tb-left">
+        <label class="inline">Start from Sr
+          <input type="number" id="startSr" min="1" value="1">
+        </label>
+        <label class="inline">Order
+          <select id="order">
+            <option value="asc">Ascending ↑</option>
+            <option value="desc">Descending ↓</option>
+          </select>
+        </label>
+        <button class="btn" id="jumpBtn">Jump</button>
+      </div>
+      <div class="tb-right" id="prog">—</div>
+    </div>
+
+    <div class="card tableCard">
+      <div class="tableHead">
+        <div class="sub" id="fileLbl"></div>
+        <div class="grow"></div>
+        <button class="btn sm" id="expBtn">⬇ Export results</button>
+      </div>
+      <div class="tblWrap" id="tblWrap">
+        <table>
+          <thead><tr>
+            <th class="c-num">Sr</th><th>Name</th><th>Phone</th><th>Status</th><th>Remark</th><th></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="bar" hidden></div>
+
+<!-- call log dialog -->
+<dialog id="logDlg">
+  <div class="dlgBody">
+    <div class="dlgTitle" id="lgName">Call</div>
+    <div class="sub" id="lgMeta"></div>
+    <div class="chips" id="chips">
+      <button class="chip" data-d="Connected">Connected</button>
+      <button class="chip" data-d="Not reachable">Not reachable</button>
+      <button class="chip" data-d="Busy">Busy</button>
+      <button class="chip" data-d="Wrong number">Wrong number</button>
+      <button class="chip" data-d="Call back later">Call back later</button>
+      <button class="chip" data-d="Interested">Interested</button>
+      <button class="chip" data-d="Not interested">Not interested</button>
+      <button class="chip" data-d="Do not call">Do not call</button>
+    </div>
+    <label for="note">Remarks for this call</label>
+    <textarea id="note" rows="3" placeholder="What was discussed, what happens next…"></textarea>
+    <div class="quick" id="quick">
+      <button data-q="Asked to call later">Asked to call later</button>
+      <button data-q="Number switched off">Number switched off</button>
+      <button data-q="Will revert">Will revert</button>
+      <button data-q="Details sent on WhatsApp">Details sent on WhatsApp</button>
+      <button data-q="Documents pending">Documents pending</button>
+    </div>
+  </div>
+  <div class="dlgFoot">
+    <button class="btn ghost" id="btnSkip">Skip</button>
+    <button class="btn" id="btnRetry">Retry later (try 2)</button>
+    <button class="btn" id="btnStop">Save &amp; stop here</button>
+    <button class="btn primary" id="btnNext">Save &amp; call next →</button>
+  </div>
+</dialog>
+
+<!-- settings -->
+<dialog id="setDlg">
+  <div class="dlgBody">
+    <div class="dlgTitle">Settings</div>
+    <div class="sub">Applies to every call started from now on.</div>
+
+    <div style="margin-top:16px">
+      <label for="protocol">Dialer protocol / URL</label>
+      <input id="protocol" spellcheck="false" placeholder="tel:">
+      <p class="hint">Default <code>tel:</code> = hand the number to Windows' default phone app
+        (RusTone). Use <code>{n}</code> for the number position, e.g.
+        <code>myapp://dial?n={n}</code>.</p>
+    </div>
+
+    <div class="setrow"><input type="checkbox" id="strip91"><label for="strip91">Remove +91 country code before dialling</label></div>
+    <div class="setrow"><input type="checkbox" id="addZero"><label for="addZero">Add a leading 0 (local / STD dialling)</label></div>
+    <div class="setrow"><input type="checkbox" id="copyNum"><label for="copyNum">Also copy the number to clipboard</label></div>
+
+    <div class="setrow"><input type="checkbox" id="useBridge"><label for="useBridge">Call through the local bridge (auto-detects the end of the call)</label></div>
+    <div class="setrow" style="margin-left:27px">
+      <label for="bridgeUrl" style="color:var(--muted)">Bridge</label>
+      <input id="bridgeUrl" spellcheck="false" style="flex:1" placeholder="http://127.0.0.1:8765">
+      <button class="btn sm" id="bridgeTest" type="button">Test</button>
+    </div>
+    <p class="hint" id="bridgeState" style="margin:0 0 4px 27px">start <code>start-bridge.bat</code> once, leave its window open</p>
+
+    <div class="setrow"><input type="checkbox" id="autoNext"><label for="autoNext">Auto-dial the next contact after saving</label></div>
+    <div class="setrow" style="margin-left:27px">
+      <label for="delay" style="color:var(--muted)">Wait</label>
+      <input type="number" id="delay" min="0" max="60" style="width:80px">
+      <span class="sub">seconds before the next call</span>
+    </div>
+  </div>
+  <div class="dlgFoot">
+    <button class="btn ghost" id="btnWipe" style="margin-right:auto">Clear saved session</button>
+    <button class="btn" id="setCancel">Cancel</button>
+    <button class="btn primary" id="setSave">Save</button>
+  </div>
+</dialog>
+
+<!-- help -->
+<dialog id="helpDlg" class="wide">
+  <div class="dlgBody help">
+    <div class="dlgTitle">Calling through the JioFiber landline</div>
+    <p class="sub">JioJoin runs on Android/iOS only — Jio ships no Windows version. On a PC the same
+      thing is <b>RusTone</b> (JFC-RusTone): it asks your JioFiber router for the line's SIP
+      credentials and registers this computer as a phone on your landline. A web page cannot place a
+      call by itself, so it hands the number to that app.</p>
+
+    <h3>One-time setup on this PC</h3>
+    <ol>
+      <li>Download <code>rustone_1.0.0_x64-setup.exe</code> from
+        <code>github.com/JFC-Group/JFC-RusTone/releases</code> and run it (per-user, no admin).
+        SmartScreen warns about an unsigned app → <b>More info → Run anyway</b>.</li>
+      <li>Open RusTone → <b>Settings → Accounts → Connect JioFiber/AirFiber</b>. It finds the router
+        and shows your landline number. Register this PC (permanent = OTP on the registered mobile,
+        temporary = no OTP). Wait for status <b>Registered</b>.</li>
+      <li>RusTone → <b>Settings → Accounts</b> → scroll to <b>Dialing prefix</b> → <code>+91</code>.
+        That is what turns a plain 10-digit number from your sheet into a callable Jio number; without
+        it the call fails the instant it is placed.</li>
+      <li>Windows Settings → Apps → Default apps → <code>tel</code> → choose RusTone.
+        (It also takes <code>sip:</code> and <code>callto:</code> links.)</li>
+      <li>Keep the PC on the JioFiber router's network. Press <b>Call</b> on the first contact; allow
+        the browser to open the app.</li>
+    </ol>
+
+    <h3>Auto "call ended" detection (optional, recommended)</h3>
+    <p>RusTone can run a command on every call event. Double-click <code>start-bridge.bat</code> here,
+      tick <b>Call through the local bridge</b> in Settings, then add this to RusTone's
+      <code>settings.toml</code> (Settings folder, reopen the app after saving):</p>
+    <pre>[hooks]
+call_end  = 'curl "http://127.0.0.1:8765/event?e=end&amp;n={number}&amp;d={duration}"'
+call_busy = 'curl "http://127.0.0.1:8765/event?e=busy&amp;n={number}"'</pre>
+    <p>Now the page closes the call itself, writes the real talk time and asks for the remark, then
+      dials the next contact — no clicking End at all.</p>
+
+    <h3>What this page does and does not do</h3>
+    <ul>
+      <li>Without the bridge, it cannot see when a call ends — you press <b>End call &amp; add remark</b>.</li>
+      <li>It cannot detect the Jio network; the dot in the header is only your browser's online status.</li>
+      <li>One active call at a time, like the line itself. The remark box blocks everything: nothing
+        dials until you pick Skip, Retry later, Save &amp; stop here or Save &amp; call next.</li>
+      <li><b>Retry later</b> marks this row Skipped and adds a copy at the end of the list, shown as
+        <code>1·2</code> (Sr 1, try 2), so the number is called again after the rest are done.</li>
+      <li>Progress + remarks live in this browser. Keep the file in one place and use the same browser.</li>
+    </ul>
+  </div>
+  <div class="dlgFoot"><button class="btn primary" id="helpClose">Got it</button></div>
+</dialog>
+
+<div id="toasts"></div>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+        onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
+<script>
+(function(){
+'use strict';
+
+/* ───────── helpers ───────── */
+const $  = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function fmt(ms){
+  const t=Math.max(0,Math.floor(ms/1000)), m=Math.floor(t/60), h=Math.floor(m/60);
+  const p=n=>String(n).padStart(2,'0');
+  return (h?h+':':'')+p(m%60)+':'+p(t%60);
+}
+let toastTimer=null;
+function toast(msg){
+  const box=$('#toasts');
+  const t=document.createElement('div');
+  t.className='toast'; t.textContent=msg; box.appendChild(t);
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)},2600);
+  // keep the stack short
+  while(box.children.length>3) box.firstChild.remove();
+}
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt); return true; }
+  catch(e){
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      return true;
+    }catch(e2){ return false; }
+  }
+}
+
+/* ───────── state ───────── */
+const LS='jioCallQueue.v1';
+const DEF={protocol:'tel:',strip91:true,addZero:false,copyNum:true,autoNext:true,delay:3,
+           bridge:true,bridgeUrl:'http://127.0.0.1:8765'};   // bridge dials RusTone directly, so Windows never sends tel: to Phone Link
+
+const S={ fileName:'', headers:[], rows:[], order:'asc', cursor:0, settings:{...DEF} };
+let SEQ=[], TR=new Map(), PM=null;      // PM = parsed sheet waiting for mapping
+let LIVE=null, CD=null, logRow=null, logDur=0;
+
+function save(){
+  try{
+    localStorage.setItem(LS, JSON.stringify({
+      fileName:S.fileName, headers:S.headers, rows:S.rows,
+      order:S.order, cursor:S.cursor, settings:S.settings
+    }));
+  }catch(e){ /* file:// or quota — progress just won't survive a reload */ }
+}
+function restore(){
+  let raw=null;
+  try{ raw=localStorage.getItem(LS); }catch(e){}
+  if(!raw) return false;
+  try{
+    const d=JSON.parse(raw);
+    if(!d || !Array.isArray(d.rows) || !d.rows.length) return false;
+    Object.assign(S, {
+      fileName:d.fileName||'', headers:d.headers||[], rows:d.rows,
+      order:d.order==='desc'?'desc':'asc', cursor:+d.cursor||0,
+      settings:{...DEF, ...(d.settings||{})}
+    });
+    S.rows.forEach(r=>{ if(r.status==='calling') r.status='pending'; });
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ───────── phones ───────── */
+const cleanPhone = v => {
+  let s=String(v??'').trim().replace(/[^\d+]/g,'');
+  if(s.startsWith('00')) s='+'+s.slice(2);
+  return s;
+};
+const isCallable = s => { const d=String(s).replace(/\D/g,''); return d.length>=7 && d.length<=15; };
+
+function dialNum(phone){
+  let d=String(phone).replace(/\D/g,'');
+  if(!d) return '';
+  const s=S.settings;
+  if(s.strip91 && d.length===12 && d.startsWith('91')) d=d.slice(2);
+  if(s.addZero && !d.startsWith('0')) d='0'+d;
+  return d;
+}
+function buildUrl(num){
+  let p=(S.settings.protocol||'tel:').trim();
+  if(/^[a-z][a-z0-9+.\-]*$/i.test(p)) p+=':';
+  return p.includes('{n}') ? p.replaceAll('{n}',num) : p+num;
+}
+function launch(url){
+  const a=document.createElement('a');
+  a.href=url; a.style.display='none'; a.rel='noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ───────── csv ───────── */
+function detectDelim(line){
+  let best=',', score=-1;
+  for(const c of [',',';','\t','|']){
+    const n=line.split(c).length-1;
+    if(n>score){score=n;best=c;}
+  }
+  return best;
+}
+function parseCSV(text){
+  text=text.replace(/^\uFEFF/,'');
+  const nl=text.search(/\r?\n/);
+  const d=detectDelim(nl>0?text.slice(0,nl):text);
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; }
+      else cell+=c;
+    }else if(c==='"'){ q=true; }
+    else if(c===d){ row.push(cell); cell=''; }
+    else if(c==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; }
+    else if(c!=='\r'){ cell+=c; }
+  }
+  if(cell!==''||row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/* ───────── file → matrix ───────── */
+async function readMatrix(file){
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(ext==='csv'||ext==='txt') return parseCSV(await file.text());
+  if(typeof XLSX==='undefined')
+    throw new Error('Excel library did not load (offline?). Save the sheet as CSV and upload that.');
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:false});
+}
+
+function normalize(matrix){
+  let rows=matrix
+    .map(r=>(Array.isArray(r)?r:[]).map(c=>String(c??'').trim()))
+    .filter(r=>r.some(c=>c!==''));
+  if(!rows.length) throw new Error('No data found in that file.');
+  let headers=rows[0];
+  // headerless sheet: row 0 is all numbers, or already contains a phone number
+  const allNumeric=headers.length && headers.every(h=>h===''||/^[\d+\-\s()]+$/.test(h));
+  const hasPhone=headers.some(h=>isCallable(cleanPhone(h)));
+  if(rows.length>1 && (allNumeric || hasPhone)){
+    const n=Math.max(...rows.map(r=>r.length));
+    headers=Array.from({length:n},(_,i)=>'Column '+(i+1));
+  }else{
+    rows=rows.slice(1);
+  }
+  const seen={};
+  headers=headers.map((h,i)=>{
+    let name=h||'Column '+(i+1);
+    if(seen[name]){ seen[name]++; name+=' ('+seen[name]+')'; } else seen[name]=1;
+    return name;
+  });
+  return {headers, rows};
+}
+
+function guessCol(list, contentRows){
+  const rx=/phone|mobile|contact|cell|whats|number|^no\.?$|tel/i;
+  const i=list.findIndex(h=>rx.test(h));
+  if(i>=0) return i;
+  let best=0, bestScore=-1;
+  list.forEach((_,c)=>{
+    let s=0;
+    for(const r of contentRows.slice(0,25)) if(isCallable(cleanPhone(r[c]))) s++;
+    if(s>bestScore){bestScore=s;best=c;}
+  });
+  return best;
+}
+
+/* ───────── import UI ───────── */
+async function handleFile(file){
+  try{
+    const matrix=await readMatrix(file);
+    PM=normalize(matrix);
+    PM.fileName=file.name;
+    fillMapping();
+    $('#importCard').hidden=true;
+    $('#mapCard').hidden=false;
+    $('#mapCard').scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){
+    toast(e.message||'Could not read that file');
+  }
+}
+
+function fillMapping(){
+  const opts=(h,i)=>`<option value="${i}">${esc(h)}</option>`;
+  $('#mPhone').innerHTML=PM.headers.map(opts).join('');
+  $('#mName').innerHTML='<option value="-1">(no name column)</option>'+PM.headers.map(opts).join('');
+  $('#mPhone').value=String(guessCol(PM.headers,PM.rows));
+  const nameRx=/name|beneficiary|customer|party|firm|company|lead|person/i;
+  const ni=PM.headers.findIndex(h=>nameRx.test(h));
+  $('#mName').value=String(ni);
+
+  const head='<table><thead><tr>'+PM.headers.map(h=>`<th>${esc(h)}</th>`).join('')+'</tr></thead><tbody>';
+  const body=PM.rows.slice(0,3).map(r=>'<tr>'+PM.headers.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')+'</tr>').join('');
+  $('#preview').innerHTML=head+body+'</tbody></table>';
+  $('#mapCount').textContent=PM.rows.length+' rows found';
+}
+
+function buildContacts(){
+  const pc=+$('#mPhone').value, nc=+$('#mName').value;
+  const rows=[]; let bad=0;
+  for(const r of PM.rows){
+    const phone=cleanPhone(r[pc]);
+    if(!isCallable(phone)){ bad++; continue; }
+    rows.push({
+      sr:rows.length+1,
+      name:(nc>=0 && r[nc] ? r[nc] : 'Contact '+(rows.length+1)).slice(0,120),
+      phone,
+      raw:r,
+      attempt:1,
+      status:'pending', remark:'', disp:'', dur:0, calledAt:null
+    });
+  }
+  if(!rows.length){ toast('No callable numbers in that column'); return; }
+  Object.assign(S,{fileName:PM.fileName,headers:PM.headers,rows,order:'asc',cursor:0});
+  PM=null;
+  $('#mapCard').hidden=true;
+  $('#session').hidden=false;
+  $('#newBtn').hidden=false;
+  $('#expBtn').hidden=false;
+  startView();
+  toast(rows.length+' contacts loaded'+(bad?` · ${bad} rows skipped (no phone)`:''));
+
+  if(rows[0] && rows[0].name){
+    // makes the file label useful at a glance
+    $('#fileLbl').textContent=S.fileName+' · '+rows.length+' contacts';
+  }
+  save();
+}
+
+/* ───────── session render ───────── */
+function buildSeq(){
+  SEQ=S.rows.map((_,i)=>i);
+  if(S.order==='desc') SEQ.reverse();
+}
+const posOf=i=>SEQ.indexOf(i);
+
+function nextPending(){
+  for(let k=S.cursor;k<SEQ.length;k++){
+    const i=SEQ[k];
+    if(S.rows[i].status==='pending') return {pos:k,row:i};
+  }
+  return null;
+}
+
+function startView(){
+  $('#session').hidden=false;
+  $('#importCard').hidden=true;
+  $('#mapCard').hidden=true;
+  $('#newBtn').hidden=false;
+  $('#order').value=S.order;
+  $('#startSr').max=S.rows.length;
+  renderTable();
+  paintAll();
+  renderBar();
+}
+
+function badgeFor(r){
+  if(r.status==='calling') return '<span class="badge calling">Calling</span>';
+  if(r.status==='done')    return `<span class="badge ok">${esc(r.disp||'Done')}</span>`;
+  if(r.status==='skipped') return '<span class="badge warn">Skipped</span>';
+  return '<span class="badge pending">Pending</span>';
+}
+
+function renderTable(){
+  buildSeq();
+  const tb=$('#tbody');
+  tb.innerHTML='';
+  TR=new Map();
+  const frag=document.createDocumentFragment();
+  for(const i of SEQ){
+    const r=S.rows[i];
+    const tr=document.createElement('tr');
+    tr.dataset.i=i;
+    tr.innerHTML =
+      `<td class="c-num" title="${(r.attempt||1)>1?'try '+r.attempt+' of '+r.sr:'Sr '+r.sr}">${r.sr}${(r.attempt||1)>1?'·'+r.attempt:''}</td>`+
+      `<td class="nm">${esc(r.name)}</td>`+
+      `<td class="ph">${esc(r.phone)}</td>`+
+      `<td class="st"></td>`+
+      `<td class="rm"></td>`+
+      `<td class="ac"><button class="mini" data-call="${i}">Call</button></td>`;
+    TR.set(i,tr);
+    frag.appendChild(tr);
+  }
+  tb.appendChild(frag);
+  $('#fileLbl').textContent=S.fileName?S.fileName+' · '+S.rows.length+' contacts':'';
+}
+
+function paintAll(){
+  const nx=nextPending();
+  for(const [i,tr] of TR){
+    const r=S.rows[i];
+    tr.className='' + (r.status||'pending') + (nx && nx.row===i ? ' next':'');
+    tr.children[3].innerHTML=badgeFor(r);
+    tr.children[4].textContent=r.remark||r.disp||'';
+  }
+  updateProgress(nx);
+}
+
+function updateProgress(nx){
+  const total=S.rows.length;
+  const done=S.rows.filter(r=>r.status==='done').length;
+  const skipped=S.rows.filter(r=>r.status==='skipped').length;
+  const notes=S.rows.filter(r=>r.remark).length;
+  $('#prog').textContent=`${done+skipped} of ${total} handled · ${notes} remarks`;
+}
+
+function scrollNext(){
+  const nx=nextPending();
+  if(!nx) return;
+  const tr=TR.get(nx.row), wrap=$('#tblWrap');
+  if(!tr||!wrap) return;
+  wrap.scrollTop=Math.max(0, tr.offsetTop - wrap.clientHeight/2 + tr.offsetHeight/2);
+}
+
+/* ───────── call bar ───────── */
+function renderBar(){
+  const bar=$('#bar');
+  if(!S.rows.length){ bar.hidden=true; return; }
+  bar.hidden=false;
+
+  if(LIVE){
+    const r=S.rows[LIVE.row];
+    bar.innerHTML=`
+      <div class="barInner">
+        <div class="pulse"></div>
+        <div class="who">
+          <div class="nm">${esc(r.name)}</div>
+          <div class="sub">${esc(dialNum(r.phone))} · on call</div>
+        </div>
+        <div class="timer" id="timer">${fmt(Date.now()-LIVE.t0)}</div>
+        <div class="acts">
+          <button class="btn ghost" data-act="skiplive">Skip</button>
+          <button class="btn primary" data-act="end">End call &amp; add remark</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const nx=nextPending();
+  if(!nx){
+    bar.innerHTML=`
+      <div class="barInner">
+        <div class="who"><div class="nm">All done 🎉</div><div class="sub">No pending contacts left</div></div>
+        <div class="acts"><button class="btn" data-act="export">Export results</button></div>
+      </div>`;
+    return;
+  }
+  const r=S.rows[nx.row];
+
+  if(CD){
+    bar.innerHTML=`
+      <div class="barInner">
+        <div class="who">
+          <div class="nm">Next: Sr ${r.sr} · ${esc(r.name)}</div>
+          <div class="sub">${esc(dialNum(r.phone))}</div>
+        </div>
+        <div class="timer">${CD.left}s</div>
+        <div class="acts">
+          <button class="btn ghost" data-act="cancel">Cancel</button>
+          <button class="btn primary" data-act="call">Call now</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  bar.innerHTML=`
+    <div class="barInner">
+      <div class="who">
+        <div class="nm">Next: Sr ${r.sr} · ${esc(r.name)}</div>
+        <div class="sub">${esc(dialNum(r.phone))}</div>
+      </div>
+      <div class="acts"><button class="btn primary" data-act="call">☎ Call</button></div>
+    </div>`;
+}
+
+$('#bar').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');
+  if(!b) return;
+  const a=b.dataset.act;
+  if(a==='end') endCall();
+  else if(a==='skiplive') skipLive();
+  else if(a==='call'){ const nx=nextPending(); if(nx) dial(nx.row); }
+  else if(a==='cancel'){ clearCD(); renderBar(); }
+  else if(a==='export') exportResults();
+});
+
+/* keep the live timer fresh */
+setInterval(()=>{
+  const t=$('#timer');
+  if(LIVE && t) t.textContent=fmt(Date.now()-LIVE.t0);
+},500);
+
+/* ───────── calling ───────── */
+function dial(i){
+  if(i==null){ toast('Nothing left to call'); return; }
+  if(LIVE){ toast('A call is already running — end it first'); return; }
+  if(logRow!=null){ toast('Save the remark for that call first'); return; }
+  clearCD();
+  const r=S.rows[i];
+  if(!r){ toast('Contact not found'); return; }
+  if(!isCallable(r.phone)){ toast('That number looks invalid'); return; }
+
+  const num=dialNum(r.phone);
+  if(!num){ toast('No number to dial'); return; }
+
+  r.status='calling';
+  LIVE={row:i,t0:Date.now(),seq:0,base:0,num};
+  S.cursor=posOf(i)+1;
+
+  if(S.settings.bridge) bridgeCall(num);
+  else {
+    try{ launch(buildUrl(num)); }
+    catch(e){ toast('Dialer did not open: '+e.message); }
+  }
+
+  if(S.settings.copyNum) copyText(num);
+
+  paintAll(); renderBar(); scrollNext(); save();
+  toast('Dialling '+num+(S.settings.copyNum?' · copied to clipboard':''));
+}
+
+/* ───────── local bridge (dial + call-end events) ───────── */
+const bridgeBase=()=>(S.settings.bridgeUrl||'http://127.0.0.1:8765').trim().replace(/\/+$/,'');
+/* RusTone reports the number it dialled (usually with +91), the page dialled it without */
+const sameNum=(a,b)=>{
+  const x=String(a||'').replace(/\D/g,''), y=String(b||'').replace(/\D/g,'');
+  if(!x || !y) return true;
+  return x===y || (x.length>=7 && y.length>=7 && (x.endsWith(y) || y.endsWith(x)));
+};
+
+async function bridgeCall(num){
+  try{
+    const res=await fetch(bridgeBase()+'/call?n='+encodeURIComponent(num),{method:'POST'});
+    const j=await res.json();
+    if(!j || !j.ok) throw new Error((j&&j.error)||'bridge refused the call');
+    if(LIVE){ LIVE.base=j.seq; LIVE.seq=j.seq; }
+  }catch(e){
+    toast('Bridge not running — using the tel: link');
+    try{ launch(buildUrl(num)); }
+    catch(e2){ toast('Dialer did not open: '+e2.message); }
+  }
+}
+
+let bridgePolling=false, bridgeLost=false;
+async function pollBridge(){
+  if(bridgePolling || !LIVE || !S.settings.bridge) return;
+  bridgePolling=true;
+  try{
+    const res=await fetch(bridgeBase()+'/state',{cache:'no-store'});
+    const st=await res.json();
+    if(LIVE && st.seq > (LIVE.base||0)){
+      LIVE.base=st.seq;
+      const ended=st.event==='end'||st.event==='busy'||st.event==='declined';
+      /* a late hook from a call this page already moved on from must not touch the new one */
+      if(ended && sameNum(st.number, LIVE.num) && !logDlg.open && logRow==null){
+        const dur = st.duration>0 ? st.duration*1000 : Date.now()-LIVE.t0;
+        openLog(LIVE.row, dur);
+      }
+    }
+    bridgeLost=false;
+  }catch(e){
+    if(LIVE && !bridgeLost){ bridgeLost=true; toast('Bridge lost — press End call when the call is over'); }
+  }finally{ bridgePolling=false; }
+}
+setInterval(pollBridge, 1000);
+
+function endCall(){
+  if(!LIVE) return;
+  openLog(LIVE.row, Date.now()-LIVE.t0);
+}
+
+function skipLive(){
+  if(!LIVE) return;
+  const i=LIVE.row;
+  LIVE=null;
+  S.rows[i].status='skipped';
+  S.rows[i].calledAt=new Date().toISOString();
+  S.cursor=posOf(i)+1;
+  paintAll(); renderBar(); scrollNext(); save();
+  startCountdown();
+}
+
+/* ───────── log dialog ───────── */
+const logDlg=$('#logDlg');
+logDlg.addEventListener('cancel',e=>e.preventDefault()); // no accidental close mid-log
+
+function openLog(i,dur){
+  clearCD();                      // never let a pending auto-dial fire under the remark box
+  logRow=i; logDur=dur;
+  const r=S.rows[i];
+  $('#lgName').textContent=r.name||'Call';
+  $('#lgMeta').textContent=`Sr ${r.sr} · ${dialNum(r.phone)} · ${dur?fmt(dur)+' on call':'no talk time'}`;
+  $('#btnRetry').textContent='Retry later (try '+((r.attempt||1)+1)+')';
+  $('#note').value=r.remark||'';
+  $$('#chips .chip').forEach(c=>c.classList.toggle('on', c.dataset.d===r.disp));
+  logDlg.showModal();
+  setTimeout(()=>$('#note').focus(),60);
+}
+
+$('#chips').addEventListener('click',e=>{
+  const c=e.target.closest('.chip');
+  if(!c) return;
+  const was=c.classList.contains('on');
+  $$('#chips .chip').forEach(x=>x.classList.remove('on'));
+  if(!was) c.classList.add('on');
+});
+
+$('#quick').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-q]');
+  if(!b) return;
+  const ta=$('#note');
+  const q=b.dataset.q;
+  ta.value = ta.value.trim() ? ta.value.trim().replace(/[.;]+$/,'')+'; '+q : q;
+  ta.focus();
+});
+
+function commit(status){
+  if(logRow==null) return;
+  const r=S.rows[logRow];
+  r.status=status;
+  r.remark=$('#note').value.trim();
+  r.disp=($('#chips .chip.on')||{dataset:{}}).dataset.d||'';
+  r.dur=Math.round(logDur/1000);
+  r.calledAt=new Date().toISOString();
+
+  if(LIVE && LIVE.row===logRow) LIVE=null;
+
+  logRow=null; logDur=0;
+  logDlg.close();
+  paintAll(); scrollNext(); renderBar(); save();
+}
+
+$('#btnNext').addEventListener('click',()=>{ commit('done'); startCountdown(); });
+$('#btnStop').addEventListener('click',()=>{ clearCD(); commit('done'); renderBar(); });
+$('#btnSkip').addEventListener('click',()=>{ commit('skipped'); startCountdown(); });
+/* keep this contact, but put a copy at the end of the queue so it is tried again later */
+$('#btnRetry').addEventListener('click',()=>{
+  if(logRow==null) return;
+  const src=S.rows[logRow];
+  const copy={...src, attempt:(src.attempt||1)+1, status:'pending', disp:'', remark:'', dur:0, calledAt:''};
+  commit('skipped');
+  S.rows.push(copy);
+  renderTable(); paintAll(); scrollNext(); renderBar(); save();
+  toast('Sr '+src.sr+' queued again as try '+copy.attempt);
+  startCountdown();
+});
+
+/* auto-advance */
+function startCountdown(){
+  clearCD();
+  const nx=nextPending();
+  if(!nx || !S.settings.autoNext){ renderBar(); return; }
+  const wait=Math.max(0, Math.min(60, +S.settings.delay||0));
+  if(wait===0){ dial(nx.row); return; }
+  CD={row:nx.row,left:wait};
+  renderBar();
+  const tick=()=>{
+    if(!CD) return;
+    if(logRow!=null){ CD=null; renderBar(); return; }   // remark box is open - hold
+    CD.left--;
+    if(CD.left<=0){ const row=CD.row; CD=null; dial(row); return; }
+    renderBar();
+    CD.t=setTimeout(tick,1000);
+  };
+  CD.t=setTimeout(tick,1000);
+}
+function clearCD(){ if(CD){ clearTimeout(CD.t); CD=null; } }
+
+/* ───────── toolbar ───────── */
+$('#tbody').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-call]');
+  if(!b) return;
+  dial(+b.dataset.call);
+});
+
+$('#order').addEventListener('change',()=>{
+  const cur=SEQ[S.cursor];
+  S.order=$('#order').value==='desc'?'desc':'asc';
+  buildSeq();
+  S.cursor = cur==null ? SEQ.length : Math.max(0, SEQ.indexOf(cur));
+  // rebuild the DOM so rows appear in the new order
+  renderTable(); paintAll(); renderBar(); scrollNext(); save();
+});
+
+$('#jumpBtn').addEventListener('click',()=>{
+  const sr=Math.max(1, parseInt($('#startSr').value,10)||1);
+  const rowIdx=S.rows.findIndex(r=>r.sr===sr);
+  if(rowIdx<0){ toast('Sr '+sr+' not in this list'); return; }
+  S.cursor=Math.max(0, SEQ.indexOf(rowIdx));
+  if(S.rows[rowIdx].status!=='pending')
+    toast('Sr '+sr+' is already '+S.rows[rowIdx].status+' — will continue from the next pending');
+  paintAll(); renderBar(); scrollNext(); save();
+});
+
+$('#expBtn').addEventListener('click',exportResults);
+
+function exportResults(){
+  if(!S.rows.length){ toast('Nothing to export'); return; }
+  const head=[...S.headers,'Status','Try','Disposition','Talk time (s)','Remark','Called at'];
+  const lines=[head];
+  for(const r of S.rows){
+    const base=S.headers.map((_,i)=>(r.raw&&r.raw[i]!=null)?String(r.raw[i]):'');
+    lines.push([...base, r.status, r.attempt||1, r.disp, r.dur||'', r.remark, r.calledAt||'']);
+  }
+  const csv=lines.map(row=>row.map(cell=>{
+    const s=String(cell??'');
+    return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }).join(',')).join('\r\n');
+
+  const name=(S.fileName||'call-list').replace(/\.[^.]+$/,'')+'-results.csv';
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+  toast('Exported '+name);
+}
+
+/* ───────── import wiring ───────── */
+$('#pickBtn').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',e=>{
+  const f=e.target.files[0];
+  e.target.value='';
+  if(f) handleFile(f);
+});
+const drop=$('#drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault(); drop.classList.add('over');
+}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault(); drop.classList.remove('over');
+}));
+drop.addEventListener('drop',e=>{
+  const f=e.dataTransfer.files[0];
+  if(f) handleFile(f);
+});
+
+$('#loadBtn').addEventListener('click',()=>{
+  if(!PM){ toast('Pick a file first'); return; }
+  buildContacts();
+});
+
+/* ───────── settings ───────── */
+const setDlg=$('#setDlg');
+$('#setBtn').addEventListener('click',()=>{
+  const s=S.settings;
+  $('#protocol').value=s.protocol;
+  $('#strip91').checked=s.strip91;
+  $('#addZero').checked=s.addZero;
+  $('#copyNum').checked=s.copyNum;
+  $('#useBridge').checked=s.bridge;
+  $('#bridgeUrl').value=s.bridgeUrl;
+  $('#bridgeState').textContent='start start-bridge.bat once, leave its window open';
+  $('#autoNext').checked=s.autoNext;
+  $('#delay').value=s.delay;
+  setDlg.showModal();
+});
+$('#setCancel').addEventListener('click',()=>setDlg.close());
+$('#setSave').addEventListener('click',()=>{
+  S.settings={
+    protocol:$('#protocol').value.trim()||'tel:',
+    strip91:$('#strip91').checked,
+    addZero:$('#addZero').checked,
+    copyNum:$('#copyNum').checked,
+    bridge:$('#useBridge').checked,
+    bridgeUrl:($('#bridgeUrl').value.trim()||'http://127.0.0.1:8765').replace(/\/+$/,''),
+    autoNext:$('#autoNext').checked,
+    delay:Math.max(0,Math.min(60, +$('#delay').value||0))
+  };
+  setDlg.close(); save(); paintAll(); renderBar();
+  toast('Settings saved');
+});
+$('#bridgeTest').addEventListener('click',async()=>{
+  const url=($('#bridgeUrl').value.trim()||'http://127.0.0.1:8765').replace(/\/+$/,'');
+  $('#bridgeState').textContent='checking…';
+  try{
+    const res=await fetch(url+'/health',{cache:'no-store'});
+    const j=await res.json();
+    if(!j || !j.ok) throw new Error();
+    $('#bridgeState').textContent='connected · dialer: '+(j.dialer||'?');
+    $('#useBridge').checked=true;
+  }catch(e){
+    $('#bridgeState').textContent='not running — double-click start-bridge.bat';
+  }
+});
+$('#btnWipe').addEventListener('click',()=>{
+  if(!confirm('Delete the loaded list, every remark and all settings?')) return;
+  try{ localStorage.removeItem(LS); }catch(e){}
+  setDlg.close();
+  resetAll();
+});
+
+/* ───────── header / help / new ───────── */
+$('#helpBtn').addEventListener('click',()=>$('#helpDlg').showModal());
+$('#helpClose').addEventListener('click',()=>$('#helpDlg').close());
+
+function resetAll(){
+  LIVE=null; CD=null; logRow=null;
+  clearCD();
+  Object.assign(S,{fileName:'',headers:[],rows:[],order:'asc',cursor:0,settings:{...DEF}});
+  SEQ=[]; TR=new Map(); PM=null;
+  $('#session').hidden=true;
+  $('#mapCard').hidden=true;
+  $('#importCard').hidden=false;
+  $('#newBtn').hidden=true;
+  $('#bar').hidden=true;
+  $('#preview').innerHTML='';
+  $('#tbody').innerHTML='';
+  $('#fileLbl').textContent='';
+  try{ localStorage.removeItem(LS); }catch(e){}
+}
+
+$('#newBtn').addEventListener('click',()=>{
+  const done=S.rows.filter(r=>r.status==='done'||r.status==='skipped').length;
+  if(done && !confirm('This list has '+done+' handled contacts. Export first if you need the remarks.\n\nStart a new list anyway?')) return;
+  resetAll();
+});
+
+/* network chip — browser status only, not JioJoin detection */
+function netUI(){
+  const on=navigator.onLine;
+  $('#net').classList.toggle('off',!on);
+  $('#netTxt').textContent=on?'online':'offline';
+}
+window.addEventListener('online',netUI);
+window.addEventListener('offline',netUI);
+netUI();
+
+/* ───────── boot ───────── */
+if(typeof XLSX==='undefined'){
+  $('#libHint').textContent='Excel library is not loaded (no internet?) — upload a CSV instead, or reconnect and reload.';
+}
+if(restore()){
+  startView();
+  toast('Session restored — continuing from Sr '+(nextPending()?S.rows[nextPending().row].sr:'end'));
+}else{
+  $('#importCard').hidden=false;
+}
+})();
+</script>
+</body>
+</html>
