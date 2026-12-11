@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Call Center Dialer via Windows Link</title>
+    <!-- Tailwind CSS CDN for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (xlsx) for reading Excel and CSV files in the browser -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <!-- Header -->
+    <header class="bg-indigo-600 text-white shadow-md py-4 px-6">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-500 p-2.5 rounded-xl shadow-inner">
+                    <i class="fa-solid fa-headset text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Windows Link Dialer</h1>
+                    <p class="text-xs text-indigo-200">Call seamlessly via Windows Phone Link / Tel URI handler</p>
+                </div>
+            </div>
+            <div id="statsBar" class="hidden flex items-center gap-6 bg-indigo-700/60 px-4 py-2 rounded-lg text-sm border border-indigo-500/30">
+                <div>Total: <span id="statTotal" class="font-bold">0</span></div>
+                <div>Called: <span id="statCalled" class="font-bold text-emerald-300">0</span></div>
+                <div>Pending: <span id="statPending" class="font-bold text-amber-300">0</span></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
+
+        <!-- Step 1: Upload Section -->
+        <section id="uploadSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center transition-all">
+            <div class="max-w-xl mx-auto flex flex-col items-center gap-4">
+                <div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-2xl mb-1 shadow-sm border border-indigo-100">
+                    <i class="fa-solid fa-file-excel"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Upload Beneficiary / Contact List</h2>
+                    <p class="text-sm text-slate-500 mt-1">Upload an Excel (.xlsx, .xls) or CSV file. Columns for Name and Phone Number will be auto-detected.</p>
+                </div>
+                
+                <label class="w-full cursor-pointer mt-2">
+                    <div class="border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/30 rounded-xl p-6 transition flex flex-col items-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-up text-3xl text-indigo-500"></i>
+                        <span class="text-sm font-medium text-slate-700">Click to browse or drag & drop file here</span>
+                        <span class="text-xs text-slate-400">Supports .xlsx, .xls, .csv</span>
+                    </div>
+                    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" class="hidden">
+                </label>
+            </div>
+        </section>
+
+        <!-- Step 2: Dashboard & Controls (Hidden until upload) -->
+        <section id="dashboardSection" class="hidden flex-col gap-6">
+            
+            <!-- Action Toolbar & Current Active Call Card -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Quick Controls Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">Session Control</h3>
+                        <div class="flex items-center gap-3 mb-4">
+                            <label for="startFromSelect" class="text-sm font-medium text-slate-700 whitespace-nowrap">Start from Sr:</label>
+                            <select id="startFromSelect" class="bg-slate-100 border border-slate-300 text-slate-800 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5">
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2.5">
+                        <button id="btnStartSession" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i> Start Auto-Dial Session
+                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="btnPauseSession" class="hidden bg-amber-500 hover:bg-amber-600 text-white font-medium py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 text-sm">
+                                <i class="fa-solid fa-pause"></i> Pause
+                            </button>
+                            <button id="btnResumeSession" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 text-sm">
+                                <i class="fa-solid fa-play"></i> Resume
+                            </button>
+                            <button id="btnStopSession" class="hidden bg-rose-600 hover:bg-rose-700 text-white font-medium py-2.5 px-3 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 text-sm col-span-2">
+                                <i class="fa-solid fa-stop"></i> End Session
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Call Card -->
+                <div id="activeCallCard" class="lg:col-span-2 bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl shadow-md p-6 flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -right-10 -bottom-10 text-indigo-800/30 text-9xl pointer-events-none">
+                        <i class="fa-solid fa-phone"></i>
+                    </div>
+                    
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs uppercase tracking-wider bg-indigo-500/40 text-indigo-200 px-2.5 py-1 rounded-full font-semibold border border-indigo-400/30">
+                                Active Call Monitor
+                            </span>
+                            <span id="activeSrBadge" class="text-sm font-mono text-indigo-300">Sr. #--</span>
+                        </div>
+                        <div id="activeContactInfo" class="mt-3">
+                            <h2 id="activeName" class="text-2xl font-bold tracking-tight">No Call Active</h2>
+                            <p id="activePhone" class="text-indigo-300 font-mono text-lg mt-0.5">--</p>
+                            <div id="activeExtraDetails" class="text-xs text-indigo-200/80 mt-2 flex flex-wrap gap-x-4 gap-y-1"></div>
+                        </div>
+                    </div>
+
+                    <div id="activeCallActions" class="mt-6 pt-4 border-t border-indigo-700/50 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs text-indigo-200">
+                            <i class="fa-solid fa-circle-info mr-1"></i> Triggers Windows Link (`tel:` protocol)
+                        </div>
+                        <button id="btnTriggerCall" disabled class="bg-emerald-600 opacity-50 cursor-not-allowed hover:bg-emerald-500 text-white font-medium py-2.5 px-5 rounded-xl shadow transition flex items-center gap-2 text-sm">
+                            <i class="fa-solid fa-phone-volume"></i> Dial Now via Phone Link
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Table Section -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="flex items-center gap-3 w-full sm:w-auto">
+                        <h3 class="font-bold text-slate-800 text-lg">Contact List</h3>
+                        <span id="tableCountBadge" class="bg-slate-100 text-slate-600 text-xs font-medium px-2.5 py-1 rounded-full">0 contacts</span>
+                    </div>
+                    <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                        <div class="relative w-full sm:w-64">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-search text-xs"></i>
+                            </span>
+                            <input type="text" id="searchInput" placeholder="Search name, phone, remarks..." class="bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full pl-9 pr-3 py-2">
+                        </div>
+                        <button id="btnExportCSV" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium py-2 px-3 rounded-lg border border-slate-300 transition flex items-center gap-1.5 whitespace-nowrap">
+                            <i class="fa-solid fa-download"></i> Export
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto max-h-[500px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-100 text-slate-600 uppercase text-xs sticky top-0 z-10 font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="p-3.5 w-16 text-center">Sr #</th>
+                                <th class="p-3.5">Name</th>
+                                <th class="p-3.5">Phone Number</th>
+                                <th class="p-3.5">Status</th>
+                                <th class="p-3.5">Remarks / Notes</th>
+                                <th class="p-3.5 text-center w-28">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contactTableBody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Remarks Modal -->
+    <div id="remarksModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden transform transition-all">
+            <div class="bg-indigo-600 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-check"></i> Call Completed - Enter Remarks
+                </h3>
+                <button id="modalCloseBtn" class="text-indigo-200 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 flex flex-col gap-4">
+                <div>
+                    <p id="modalContactSummary" class="text-sm font-semibold text-slate-800"></p>
+                    <p id="modalPhoneSummary" class="text-xs text-slate-500 font-mono"></p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Quick Remark Tags</label>
+                    <div id="quickTags" class="flex flex-wrap gap-2">
+                        <button type="button" class="quick-tag-btn bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 transition">Connected & Interested</button>
+                        <button type="button" class="quick-tag-btn bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 transition">Busy / Call Later</button>
+                        <button type="button" class="quick-tag-btn bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 transition">Not Reachable / Switched Off</button>
+                        <button type="button" class="quick-tag-btn bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 transition">Wrong Number</button>
+                        <button type="button" class="quick-tag-btn bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 transition">Callback Requested</button>
+                        <button type="button" class="quick-tag-btn bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 transition">Not Interested</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="modalRemarksInput" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Custom Notes / Remarks</label>
+                    <textarea id="modalRemarksInput" rows="3" placeholder="Type detailed remarks here..." class="bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-indigo-500 focus:border-indigo-500 block w-full p-3"></textarea>
+                </div>
+
+                <div class="flex items-center gap-3 pt-2">
+                    <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-700 select-none">
+                        <input type="checkbox" id="autoProceedCheck" checked class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        Auto-proceed to next call after saving remarks
+                    </label>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+                <button id="modalSaveAndStop" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-4 py-2.5 rounded-xl transition text-sm">
+                    Save & Stop Here
+                </button>
+                <button id="modalSaveAndNext" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-5 py-2.5 rounded-xl shadow transition text-sm flex items-center gap-2">
+                    Save & Call Next <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden iframe for tel: URI invocation without opening blank browser tabs -->
+    <iframe id="dialerFrame" class="hidden"></iframe>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 text-xs text-slate-400 border-t border-slate-200 mt-auto">
+        Windows Link Dialer &bull; Works with Windows Phone Link / Your Phone app &bull; Client-side secure processing
+    <!-- Application Logic -->
+    <script>
+        // State
+        let contacts = []; // Array of { id, sr, name, phone, status ('Pending', 'Called', 'Skipped'), remarks, rawData }
+        let currentIndex = 0;
+        let sessionActive = false;
+        let sessionPaused = false;
+        let activeCallIndex = null;
+
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const dashboardSection = document.getElementById('dashboardSection');
+        const statsBar = document.getElementById('statsBar');
+        const statTotal = document.getElementById('statTotal');
+        const statCalled = document.getElementById('statCalled');
+        const statPending = document.getElementById('statPending');
+        const startFromSelect = document.getElementById('startFromSelect');
+        const btnStartSession = document.getElementById('btnStartSession');
+        const btnPauseSession = document.getElementById('btnPauseSession');
+        const btnResumeSession = document.getElementById('btnResumeSession');
+        const btnStopSession = document.getElementById('btnStopSession');
+        const activeSrBadge = document.getElementById('activeSrBadge');
+        const activeName = document.getElementById('activeName');
+        const activePhone = document.getElementById('activePhone');
+        const activeExtraDetails = document.getElementById('activeExtraDetails');
+        const btnTriggerCall = document.getElementById('btnTriggerCall');
+        const contactTableBody = document.getElementById('contactTableBody');
+        const tableCountBadge = document.getElementById('tableCountBadge');
+        const searchInput = document.getElementById('searchInput');
+        const btnExportCSV = document.getElementById('btnExportCSV');
+
+        // Modal Elements
+        const remarksModal = document.getElementById('remarksModal');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        const modalContactSummary = document.getElementById('modalContactSummary');
+        const modalPhoneSummary = document.getElementById('modalPhoneSummary');
+        const modalRemarksInput = document.getElementById('modalRemarksInput');
+        const autoProceedCheck = document.getElementById('autoProceedCheck');
+        const modalSaveAndStop = document.getElementById('modalSaveAndStop');
+        const modalSaveAndNext = document.getElementById('modalSaveAndNext');
+        const quickTagBtns = document.querySelectorAll('.quick-tag-btn');
+        const dialerFrame = document.getElementById('dialerFrame');
+
+        // File upload handling
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+                    if (json.length === 0) {
+                        alert('The uploaded file is empty or contains no readable rows.');
+                        return;
+                    }
+
+                    parseContacts(json);
+                } catch (err) {
+                    console.error(err);
+                    alert('Error parsing file: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // Parse and map Excel data
+        function parseContacts(rows) {
+            contacts = [];
+            // Auto-detect columns
+            const sampleRow = rows[0];
+            const keys = Object.keys(sampleRow);
+
+            // Heuristics for name column
+            const nameKey = keys.find(k => /name|beneficiary|customer|person|client|full_name/i.test(k)) || keys[0];
+            // Heuristics for phone column
+            const phoneKey = keys.find(k => /phone|mobile|contact|tel|cell|number/i.test(k)) || keys[1] || keys[0];
+
+            rows.forEach((row, idx) => {
+                const name = String(row[nameKey] || `Contact ${idx + 1}`).trim();
+                const phone = String(row[phoneKey] || '').trim();
+
+                contacts.push({
+                    id: idx,
+                    sr: idx + 1,
+                    name: name,
+                    phone: phone,
+                    status: 'Pending', // Pending, Called, Skipped
+                    remarks: '',
+                    rawData: row
+                });
+            });
+
+            initDashboard();
+        }
+
+        function initDashboard() {
+            uploadSection.classList.add('hidden');
+            dashboardSection.classList.remove('hidden');
+            statsBar.classList.remove('hidden');
+
+            updateStats();
+            populateStartSelect();
+            renderTable();
+
+            if (contacts.length > 0) {
+                setActiveContact(0);
+            }
+        }
+
+        function updateStats() {
+            const total = contacts.length;
+            const called = contacts.filter(c => c.status === 'Called' || c.status === 'Skipped').length;
+            const pending = total - called;
+
+            statTotal.textContent = total;
+            statCalled.textContent = called;
+            statPending.textContent = pending;
+            tableCountBadge.textContent = `${total} contacts`;
+        }
+
+        function populateStartSelect() {
+            startFromSelect.innerHTML = '';
+            contacts.forEach((c, idx) => {
+                const opt = document.createElement('option');
+                opt.value = idx;
+                opt.textContent = `Sr #${c.sr} - ${c.name} (${c.phone || 'No Phone'})`;
+                startFromSelect.appendChild(opt);
+            });
+        }
+
+        function renderTable(filter = '') {
+            contactTableBody.innerHTML = '';
+            const lowerFilter = filter.toLowerCase();
+
+            const filtered = contacts.filter(c => {
+                return c.name.toLowerCase().includes(lowerFilter) ||
+                       c.phone.toLowerCase().includes(lowerFilter) ||
+                       c.remarks.toLowerCase().includes(lowerFilter) ||
+                       String(c.sr).includes(lowerFilter);
+            });
+
+            if (filtered.length === 0) {
+                contactTableBody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">No contacts found matching search.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(c => {
+                const tr = document.createElement('tr');
+                tr.className = `hover:bg-slate-50 transition ${activeCallIndex === c.id ? 'bg-indigo-50/60 font-medium' : ''}`;
+
+                let statusBadge = '';
+                if (c.status === 'Called') {
+                    statusBadge = `<span class="bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-1 rounded-full"><i class="fa-solid fa-check mr-1"></i> Called</span>`;
+                } else if (c.status === 'Skipped') {
+                    statusBadge = `<span class="bg-amber-100 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full"><i class="fa-solid fa-forward mr-1"></i> Skipped</span>`;
+                } else {
+                    statusBadge = `<span class="bg-slate-100 text-slate-600 text-xs font-semibold px-2.5 py-1 rounded-full">Pending</span>`;
+                }
+
+                // Extract other keys for tooltip/preview if any
+                const extraKeys = Object.keys(c.rawData).filter(k => !k.toLowerCase().includes('name') && !k.toLowerCase().includes('phone') && !k.toLowerCase().includes('mobile'));
+                let extraSnippet = extraKeys.slice(0, 2).map(k => `${k}: ${c.rawData[k]}`).join(' | ');
+
+                tr.innerHTML = `
+                    <td class="p-3.5 text-center font-mono font-semibold text-slate-500">${c.sr}</td>
+                    <td class="p-3.5 font-medium text-slate-800">
+                        ${c.name}
+                        ${extraSnippet ? `<div class="text-xs text-slate-400 font-normal truncate max-w-xs">${extraSnippet}</div>` : ''}
+                    </td>
+                    <td class="p-3.5 font-mono text-indigo-600 font-medium">${c.phone || '<span class="text-slate-400">N/A</span>'}</td>
+                    <td class="p-3.5">${statusBadge}</td>
+                    <td class="p-3.5 text-slate-600 truncate max-w-xs">${c.remarks || '<span class="text-slate-300 italic">No remarks</span>'}</td>
+                    <td class="p-3.5 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="callSingle(${c.id})" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 p-2 rounded-lg transition" title="Dial this contact">
+                                <i class="fa-solid fa-phone"></i>
+                            </button>
+                            <button onclick="openRemarksModal(${c.id})" class="bg-slate-100 hover:bg-slate-200 text-slate-600 p-2 rounded-lg transition" title="Edit Remarks">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                contactTableBody.appendChild(tr);
+            });
+        }
+
+        searchInput.addEventListener('input', (e) => {
+            renderTable(e.target.value);
+        });
+
+        function setActiveContact(idx) {
+            if (idx < 0 || idx >= contacts.length) return;
+            activeCallIndex = idx;
+            const c = contacts[idx];
+
+            activeSrBadge.textContent = `Sr. #${c.sr} of ${contacts.length}`;
+            activeName.textContent = c.name;
+            activePhone.textContent = c.phone || 'No Phone Number Available';
+
+            // Render extra raw data keys
+            activeExtraDetails.innerHTML = '';
+            for (let [k, v] of Object.entries(c.rawData)) {
+                if (v !== '' && !k.toLowerCase().includes('name') && !k.toLowerCase().includes('phone') && !k.toLowerCase().includes('mobile')) {
+                    const span = document.createElement('span');
+                    span.textContent = `${k}: ${v}`;
+                    activeExtraDetails.appendChild(span);
+                }
+            }
+
+            if (c.phone) {
+                btnTriggerCall.disabled = false;
+                btnTriggerCall.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                btnTriggerCall.disabled = true;
+                btnTriggerCall.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+
+            // Update dropdown
+            startFromSelect.value = idx;
+            renderTable(searchInput.value);
+        }
+
+        // Trigger Call via Windows Link / Phone Link (tel: protocol)
+        btnTriggerCall.addEventListener('click', () => {
+            if (activeCallIndex === null) return;
+            const c = contacts[activeCallIndex];
+            if (!c.phone) {
+                alert('No phone number for this contact.');
+                return;
+            }
+
+            // Clean phone number (keep digits and leading plus)
+            const cleanedPhone = c.phone.replace(/[^\d+]/g, '');
+            const telUri = `tel:${cleanedPhone}`;
+
+            console.log('Dialing:', telUri);
+            // Trigger via hidden iframe to prevent opening blank browser tabs
+            dialerFrame.src = telUri;
+
+            // Prompt remarks modal after a short delay simulating call completion/return
+            setTimeout(() => {
+                openRemarksModal(activeCallIndex);
+            }, 1200);
+        });
+
+        // Direct call single button from table
+        window.callSingle = function(idx) {
+            setActiveContact(idx);
+            const c = contacts[idx];
+            if (!c.phone) {
+                alert('No phone number available.');
+                return;
+            }
+            const cleanedPhone = c.phone.replace(/[^\d+]/g, '');
+            dialerFrame.src = `tel:${cleanedPhone}`;
+
+            setTimeout(() => {
+                openRemarksModal(idx);
+            }, 1200);
+        };
+
+        // Session Control
+        btnStartSession.addEventListener('click', () => {
+            const startIdx = parseInt(startFromSelect.value, 10);
+            sessionActive = true;
+            sessionPaused = false;
+
+            btnStartSession.classList.add('hidden');
+            btnPauseSession.classList.remove('hidden');
+            btnStopSession.classList.remove('hidden');
+            btnResumeSession.classList.add('hidden');
+
+            setActiveContact(startIdx);
+            // Auto dial the first one immediately
+            btnTriggerCall.click();
+        });
+
+        btnPauseSession.addEventListener('click', () => {
+            sessionPaused = true;
+            btnPauseSession.classList.add('hidden');
+            btnResumeSession.classList.remove('hidden');
+        });
+
+        btnResumeSession.addEventListener('click', () => {
+            sessionPaused = false;
+            btnResumeSession.classList.add('hidden');
+            btnPauseSession.classList.remove('hidden');
+        });
+
+        btnStopSession.addEventListener('click', () => {
+            stopSession();
+        });
+
+        function stopSession() {
+            sessionActive = false;
+            sessionPaused = false;
+            btnStartSession.classList.remove('hidden');
+            btnPauseSession.classList.add('hidden');
+            btnResumeSession.classList.add('hidden');
+            btnStopSession.classList.add('hidden');
+        }
+
+        // Remarks Modal Logic
+        let modalTargetIndex = null;
+
+        window.openRemarksModal = function(idx) {
+            modalTargetIndex = idx;
+            const c = contacts[idx];
+            modalContactSummary.textContent = `Contact: ${c.name} (Sr #${c.sr})`;
+            modalPhoneSummary.textContent = `Phone: ${c.phone || 'N/A'}`;
+            modalRemarksInput.value = c.remarks || '';
+            remarksModal.classList.remove('hidden');
+            modalRemarksInput.focus();
+        };
+
+        function closeRemarksModal() {
+            remarksModal.classList.add('hidden');
+        }
+
+        modalCloseBtn.addEventListener('click', closeRemarksModal);
+
+        // Quick tags click
+        quickTagBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tagText = btn.textContent;
+                const current = modalRemarksInput.value.trim();
+                modalRemarksInput.value = current ? `${current}; ${tagText}` : tagText;
+            });
+        });
+
+        modalSaveAndStop.addEventListener('click', () => {
+            if (modalTargetIndex !== null) {
+                const c = contacts[modalTargetIndex];
+                c.remarks = modalRemarksInput.value.trim();
+                c.status = c.remarks ? 'Called' : 'Skipped';
+                updateStats();
+                renderTable(searchInput.value);
+            }
+            closeRemarksModal();
+            stopSession();
+        });
+
+        modalSaveAndNext.addEventListener('click', () => {
+            if (modalTargetIndex !== null) {
+                const c = contacts[modalTargetIndex];
+                c.remarks = modalRemarksInput.value.trim();
+                c.status = c.remarks ? 'Called' : 'Skipped';
+                updateStats();
+                renderTable(searchInput.value);
+            }
+            closeRemarksModal();
+
+            // Proceed to next if session is active and not paused
+            if (sessionActive && !sessionPaused) {
+                const nextIdx = modalTargetIndex + 1;
+                if (nextIdx < contacts.length) {
+                    setActiveContact(nextIdx);
+                    // Small delay then trigger call
+                    setTimeout(() => {
+                        if (sessionActive && !sessionPaused) {
+                            btnTriggerCall.click();
+                        }
+                    }, 500);
+                } else {
+                    alert('All calls completed!');
+                    stopSession();
+                }
+            } else if (sessionActive && sessionPaused) {
+                // Advance active pointer so user can resume later
+                const nextIdx = modalTargetIndex + 1;
+                if (nextIdx < contacts.length) {
+                    setActiveContact(nextIdx);
+                }
+            }
+        });
+
+        // Export CSV
+        btnExportCSV.addEventListener('click', () => {
+            if (contacts.length === 0) return;
+            
+            const exportData = contacts.map(c => {
+                let row = { ...c.rawData };
+                row['Call_Sr_No'] = c.sr;
+                row['Call_Status'] = c.status;
+                row['Call_Remarks'] = c.remarks;
+                return row;
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(exportData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Call_Report");
+            XLSX.writeFile(workbook, "call_session_report.xlsx");
+        });
+    </script>
+</body>
+</html>
