@@ -5,4 +5,7 @@
 !jio-call-queue.html
 !jio-call-bridge.py
 !start-bridge.bat
+!install-rustone.ps1
 !call_dialer.html
+!docs/
+!docs/**
